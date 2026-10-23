@@ -64,8 +64,8 @@ function renderWarnings(warnings, location) {
   }
   els.warningCard.classList.add("warning-card--notice");
   els.warningIcon.textContent = "!";
-  els.warningTitle.textContent = warning.title || warning.event || warning.headline || "Active weather warning";
-  els.warningCopy.textContent = warning.description || warning.summary || warning.areaDesc || "Check the official Met Office page for full details and affected areas.";
+  els.warningTitle.textContent = warning.warningHeadline || warning.title || warning.event || warning.headline || "Active weather warning";
+  els.warningCopy.textContent = warning.warningFurtherDetails || warning.description || warning.summary || warning.areaDesc || "Check the official Met Office page for full details and affected areas.";   
 }
 
 async function loadWarnings(location) {
