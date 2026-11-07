@@ -24,32 +24,32 @@ app.get("/api/warnings", async (_request, response) => {
   try {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), requestTimeoutMs);
-    const upstream = await fetch(apiUrl, {
-      headers: {
-        Accept: "application/json, application/atom+xml, application/xml",
-        [authHeader]: apiKey
-      },
-      signal: controller.signal
-    });
-    clearTimeout(timeout);
-    const body = await upstream.text();
-    const contentType = upstream.headers.get("content-type") || "";
-    if (contentType.includes("xml") || body.trim().startsWith("<")) {
-      const items = [...body.matchAll(/<entry\b[\s\S]*?<\/entry>/gi)].map(match => {
-        const entry = match[0];
-        const read = tag => entry.match(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)<\\/${tag}>`, "i"))?.[1]?.replace(/<!\[CDATA\[|\]\]>/g, "").trim();
-        return { title: read("title"), summary: read("summary") || read("description"), areaDesc: read("cap:areaDesc") };
-      });
-      response.status(upstream.status).json({ items });
+    const headers = { [authHeader]: apiKey };
+
+    // Step 1: Fetch the Atom feed
+    const feedRes = await fetch(apiUrl, { headers, signal: controller.signal });
+    const feedXml = await feedRes.text();
+
+    // Step 2: Extract the current snapshot URL from <link rel="related" href="..."/>
+    const match = feedXml.match(/<link[^>]*rel=["']related["'][^>]*href=["']([^"']+)["']/);
+    if (!match) {
+      clearTimeout(timeout);
+      response.status(502).json({ status: "upstream_error", error: "No related link found in feed" });
       return;
     }
-    response.status(upstream.status).type(contentType || "application/json").send(body);
+    const snapshotUrl = match[1];
+
+    // Step 3: Fetch the GeoJSON snapshot
+    const warnRes = await fetch(snapshotUrl, { headers, signal: controller.signal });
+    clearTimeout(timeout);
+    const warnings = await warnRes.json();
+    response.status(warnRes.status).json(warnings);
   } catch (error) {
     const reason = error.name === "AbortError" ? "The warnings service timed out after 10 seconds." : "Could not connect to the warnings endpoint.";
     console.error(`Met Office warnings request failed: ${reason} (${error.message})`);
     response.status(502).json({ status: "upstream_error", error: reason });
   }
-});
+});   
 
 app.listen(port, () => {
   console.log(`Atmos Web running at http://localhost:${port}`);

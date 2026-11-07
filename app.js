@@ -41,6 +41,7 @@ const getAdvice = (temperature, rainChance, wind) => {
 };
 
 function renderMetOfficeCheck(location) {
+  els.warningCard.style.display = "";
   const isUkLocation = location.country_code === "GB" || ["United Kingdom", "England", "Scotland", "Wales", "Northern Ireland"].includes(location.country);
   els.warningCard.classList.toggle("warning-card--notice", isUkLocation);
   els.warningIcon.textContent = isUkLocation ? "!" : "i";
@@ -48,26 +49,66 @@ function renderMetOfficeCheck(location) {
   els.warningCopy.textContent = isUkLocation
     ? "This app does not have a Met Office warning API key. Check the official map before travelling or making outdoor plans."
     : "The Met Office publishes warnings for the United Kingdom. Use the local weather service for this location.";
-}
+}   
 
 function renderWarnings(warnings, location) {
   const isUkLocation = location.country_code === "GB" || ["United Kingdom", "England", "Scotland", "Wales", "Northern Ireland"].includes(location.country);
   if (!isUkLocation || warnings?.status === "not_configured") return;
+
   const items = Array.isArray(warnings) ? warnings : warnings?.items || warnings?.features || [];
-  const warning = items[0]?.properties || items[0] || null;
-  if (!warning) {
-    els.warningCard.classList.remove("warning-card--notice");
-    els.warningIcon.textContent = "✓";
-    els.warningTitle.textContent = "No active warning reported";
-    els.warningCopy.textContent = "The warnings feed is connected and did not return an active warning for this check.";
+  const regionName = (location.admin1 || "").toLowerCase();
+
+  const relevant = regionName
+    ? items.filter(item => {
+        const areas = item.properties?.affectedAreas || [];
+        if (!areas.length) return true;
+        return areas.some(area =>
+          (area.regionName || "").toLowerCase().includes(regionName) ||
+          regionName.includes((area.regionName || "").toLowerCase()) ||
+          (area.subRegions || []).some(sub =>
+            sub.toLowerCase().includes(regionName) || regionName.includes(sub.toLowerCase())
+          )
+        );
+      })
+    : items;
+
+  if (!relevant.length) {
+    els.warningCard.style.display = "none";
     return;
   }
+
+  els.warningCard.style.display = "";
   els.warningCard.classList.add("warning-card--notice");
   els.warningIcon.textContent = "!";
-  els.warningTitle.textContent = warning.warningHeadline || warning.title || warning.event || warning.headline || "Active weather warning";
-  els.warningCopy.textContent = warning.warningFurtherDetails || warning.description || warning.summary || warning.areaDesc || "Check the official Met Office page for full details and affected areas.";   
-}
 
+  const p = relevant[0]?.properties || {};
+
+  // Title: severity + headline
+  const severity = (p.severity || "").toUpperCase();
+  els.warningTitle.textContent = severity ? `[${severity}] ${p.warningHeadline || "Active weather warning"}` : (p.warningHeadline || "Active weather warning");
+
+  // Build detailed copy from all available fields
+    const parts = [];
+
+  if (p.summary) parts.unshift(`Summary: ${p.summary}`);
+
+  const areas = (p.affectedAreas || []).map(a => a.regionName).filter(Boolean);
+  if (areas.length) parts.push(`Affects: ${areas.join(", ")}`);
+
+  if (p.validFrom || p.validTo) {
+    const fmt = d => new Date(d).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+    parts.push(`Valid: ${p.validFrom ? fmt(p.validFrom) : "?"} → ${p.validTo ? fmt(p.validTo) : "ongoing"}`);
+  }
+
+  const expect = p.whatToExpect || [];
+  if (expect.length) parts.push(expect.join("\n"));
+
+  if (p.advice) parts.push(`Advice: ${p.advice}`);
+
+  els.warningCopy.textContent = parts.join("\n\n") || "Check the official Met Office page for full details.";   
+  els.warningCopy.style.whiteSpace = "pre-line";
+}   
+  
 async function loadWarnings(location) {
   if (!location.country_code && !["London", "Your location"].includes(location.name)) return;
   try {
