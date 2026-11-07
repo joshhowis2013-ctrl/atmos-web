@@ -11,4 +11,11 @@ nano .env</pre><p>The normal forecast works without an API key.</p></section>
 MET_OFFICE_WARNINGS_URL=https://your-warnings-endpoint
 MET_OFFICE_API_KEY=your-rotated-api-key
 MET_OFFICE_AUTH_HEADER=X-API-Key</pre><p>Restart the server after changing <code>.env</code>. Never put a private key in frontend code or GitHub Pages.</p></section>
+<section class="docs-card"><h2>Example</h2><p>Say if I had the API key for the weather warnings from the <a href="https://datahub.metoffice.gov.uk/docs/g/category/warnings/type/nswws/api-documentation" target="_blank" rel="noopener noreferrer">Weather warnings api docs</a>.
+The configuration would look like this:</p><pre>PORT=3000
+MET_OFFICE_WARNINGS_URL=https://data.hub.api.metoffice.gov.uk/nswws/v1.1/objects/feed 
+MET_OFFICE_API_KEY=YOUR_API_KEY
+MET_OFFICE_AUTH_HEADER=apikey</pre><p>Remember to restart the server after changing <code>.env</code>. Your API key should remain private and never be committed to Git or exposed in frontend code.</p></section>
+
+<section class="docs-card"><h2>Note</h2><p>Some times you might need to edit <code>server.js</code> and <code>app.js</code> If you do find an issue And You resolve it, Make an issue and make a pull request on our github repository. You can find it <a href="https://github.com/joshhowis2013-ctrl/atmos-web" target="_blank" rel="noopener noreferrer">here</a>. Your changes should be well-documented and follow the project's contribution guidelines. Your contribution Are very Appreciated!</p></section>
 </main></body></html>
